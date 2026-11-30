@@ -1,0 +1,196 @@
+{
+  "entities": {
+    "OrderItem": {
+      "title": "OrderItem",
+      "description": "Một sản phẩm nằm trong đơn hàng",
+      "type": "object",
+      "properties": {
+        "productId": {"type": "string", "minLength": 2, "maxLength": 80},
+        "name": {"type": "string", "minLength": 2, "maxLength": 140},
+        "price": {"type": "number"},
+        "isShirt": {"type": "boolean"},
+        "color": {"type": "string", "minLength": 1, "maxLength": 60},
+        "colorHex": {"type": "string", "minLength": 4, "maxLength": 20},
+        "size": {"type": "string", "minLength": 1, "maxLength": 30},
+        "quantity": {"type": "integer"}
+      },
+      "required": ["productId", "name", "price", "isShirt", "color", "colorHex", "size", "quantity"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Đơn đặt hàng từ khách hàng tại Shop Tiến Anh Quyết Chiến",
+      "type": "object",
+      "properties": {
+        "orderCode": {"type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$"},
+        "customerName": {"type": "string", "minLength": 2, "maxLength": 120},
+        "phone": {"type": "string", "minLength": 10, "maxLength": 11, "pattern": "^0[0-9]{9,10}$"},
+        "address": {"type": "string", "minLength": 8, "maxLength": 300},
+        "note": {"type": "string", "minLength": 0, "maxLength": 300},
+        "paymentMethod": {"type": "string", "enum": ["cod", "bank"]},
+        "status": {
+          "type": "string",
+          "enum": ["pending", "confirmed", "shipping", "delivered", "cancelled"]
+        },
+        "adminNote": {"type": "string", "minLength": 0, "maxLength": 300},
+        "customerUid": {"type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$"},
+        "items": {"type": "array"},
+        "shirtCount": {"type": "integer"},
+        "subtotal": {"type": "number"},
+        "shippingFee": {"type": "number"},
+        "total": {"type": "number"},
+        "includesFreeCowboyHat": {"type": "boolean"},
+        "createdAt": {"type": "string", "format": "date-time"},
+        "updatedAt": {"type": "string", "format": "date-time"}
+      },
+      "required": [
+        "orderCode",
+        "customerName",
+        "phone",
+        "address",
+        "note",
+        "paymentMethod",
+        "status",
+        "items",
+        "shirtCount",
+        "subtotal",
+        "shippingFee",
+        "total",
+        "includesFreeCowboyHat",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CustomerProfile": {
+      "title": "CustomerProfile",
+      "description": "Hồ sơ tài khoản khách hàng đăng ký tại Shop Tiến Anh Quyết Chiến",
+      "type": "object",
+      "properties": {
+        "uid": {"type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$"},
+        "fullName": {"type": "string", "minLength": 2, "maxLength": 120},
+        "email": {"type": "string", "minLength": 5, "maxLength": 150},
+        "phone": {"type": "string", "minLength": 0, "maxLength": 11},
+        "defaultAddress": {"type": "string", "minLength": 0, "maxLength": 300},
+        "createdAt": {"type": "string", "format": "date-time"},
+        "updatedAt": {"type": "string", "format": "date-time"}
+      },
+      "required": ["uid", "fullName", "email", "phone", "defaultAddress", "createdAt", "updatedAt"]
+    },
+    "CustomerCart": {
+      "title": "CustomerCart",
+      "description": "Giỏ hàng đồng bộ đám mây của khách hàng đã đăng nhập",
+      "type": "object",
+      "properties": {
+        "uid": {"type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$"},
+        "items": {"type": "array"},
+        "updatedAt": {"type": "string", "format": "date-time"}
+      },
+      "required": ["uid", "items", "updatedAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Tài khoản quản trị viên có quyền xem và quản lý đơn hàng",
+      "type": "object",
+      "properties": {
+        "email": {"type": "string", "minLength": 5, "maxLength": 150},
+        "role": {"type": "string", "enum": ["admin"]},
+        "createdAt": {"type": "string", "format": "date-time"}
+      },
+      "required": ["email", "role", "createdAt"]
+    },
+    "ProductReview": {
+      "title": "ProductReview",
+      "description": "Đánh giá sao và bình luận ngắn của khách hàng cho từng sản phẩm",
+      "type": "object",
+      "properties": {
+        "reviewId": {"type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$"},
+        "productId": {"type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$"},
+        "authorUid": {"type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$"},
+        "authorName": {"type": "string", "minLength": 2, "maxLength": 80},
+        "rating": {"type": "integer"},
+        "comment": {"type": "string", "minLength": 2, "maxLength": 400},
+        "createdAt": {"type": "string", "format": "date-time"},
+        "updatedAt": {"type": "string", "format": "date-time"}
+      },
+      "required": [
+        "reviewId",
+        "productId",
+        "authorUid",
+        "authorName",
+        "rating",
+        "comment",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ForumMessage": {
+      "title": "ForumMessage",
+      "description": "Tin nhắn trong diễn đàn chat tổng của Shop Tiến Anh Quyết Chiến",
+      "type": "object",
+      "properties": {
+        "messageId": {"type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$"},
+        "authorUid": {"type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$"},
+        "authorName": {"type": "string", "minLength": 2, "maxLength": 80},
+        "isOwner": {"type": "boolean"},
+        "content": {"type": "string", "minLength": 1, "maxLength": 500},
+        "createdAt": {"type": "string", "format": "date-time"}
+      },
+      "required": [
+        "messageId",
+        "authorUid",
+        "authorName",
+        "isOwner",
+        "content",
+        "createdAt"
+      ]
+    },
+    "ForumBan": {
+      "title": "ForumBan",
+      "description": "Danh sách người dùng bị chủ shop chặn gửi tin nhắn trong diễn đàn chat tổng",
+      "type": "object",
+      "properties": {
+        "uid": {"type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$"},
+        "userName": {"type": "string", "minLength": 2, "maxLength": 80},
+        "reason": {"type": "string", "minLength": 0, "maxLength": 200},
+        "bannedByUid": {"type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$"},
+        "createdAt": {"type": "string", "format": "date-time"}
+      },
+      "required": [
+        "uid",
+        "userName",
+        "reason",
+        "bannedByUid",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/orders/{orderId}": {
+      "schema": {"$ref": "#/entities/Order"},
+      "description": "Danh sách đơn hàng của khách đặt tại Shop Tiến Anh Quyết Chiến"
+    },
+    "/customers/{userId}": {
+      "schema": {"$ref": "#/entities/CustomerProfile"},
+      "description": "Thông tin tài khoản và địa chỉ mặc định của khách hàng"
+    },
+    "/carts/{userId}": {
+      "schema": {"$ref": "#/entities/CustomerCart"},
+      "description": "Giỏ hàng đồng bộ đám mây của từng khách hàng"
+    },
+    "/admins/{adminId}": {
+      "schema": {"$ref": "#/entities/AdminUser"},
+      "description": "Danh sách tài khoản quản trị viên của cửa hàng"
+    },
+    "/reviews/{reviewId}": {
+      "schema": {"$ref": "#/entities/ProductReview"},
+      "description": "Đánh giá sao và bình luận ngắn của khách hàng theo từng sản phẩm"
+    },
+    "/forum_messages/{messageId}": {
+      "schema": {"$ref": "#/entities/ForumMessage"},
+      "description": "Tin nhắn trò chuyện công khai trong diễn đàn chat tổng"
+    },
+    "/forum_bans/{userId}": {
+      "schema": {"$ref": "#/entities/ForumBan"},
+      "description": "Tài khoản bị chủ shop chặn gửi tin nhắn trong diễn đàn"
+    }
+  }
+}

@@ -1,0 +1,490 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedBootstrappedAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'anh535227@gmail.com';
+    }
+
+    function isAdmin() {
+      return isVerifiedBootstrappedAdmin()
+        || (isSignedIn()
+            && request.auth.token.email_verified == true
+            && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidOrderStatus(status) {
+      return status in ['pending', 'confirmed', 'shipping', 'delivered', 'cancelled'];
+    }
+
+    function isValidCustomerPhone(phone) {
+      return phone is string && (phone == '' || (phone.size() >= 10 && phone.size() <= 11 && phone.matches('^0[0-9]{9,10}$')));
+    }
+
+    function isValidCustomerCreate(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'fullName',
+          'email',
+          'phone',
+          'defaultAddress',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'fullName',
+          'email',
+          'phone',
+          'defaultAddress',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && isValidId(data.uid)
+        && data.fullName is string
+        && data.fullName.size() >= 2
+        && data.fullName.size() <= 120
+        && data.email is string
+        && data.email.size() >= 5
+        && data.email.size() <= 150
+        && isValidCustomerPhone(data.phone)
+        && data.defaultAddress is string
+        && data.defaultAddress.size() <= 300
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidCustomerUpdate(data, oldData, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'fullName',
+          'email',
+          'phone',
+          'defaultAddress',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'fullName',
+          'email',
+          'phone',
+          'defaultAddress',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid == userId
+        && data.uid == oldData.uid
+        && data.fullName is string
+        && data.fullName.size() >= 2
+        && data.fullName.size() <= 120
+        && data.email == oldData.email
+        && isValidCustomerPhone(data.phone)
+        && data.defaultAddress is string
+        && data.defaultAddress.size() <= 300
+        && data.createdAt == oldData.createdAt
+        && data.updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'defaultAddress', 'updatedAt']);
+    }
+
+    function isValidCartWrite(data, userId) {
+      return data.keys().hasAll(['uid', 'items', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'items', 'updatedAt'])
+        && data.uid is string
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && isValidId(data.uid)
+        && data.items is list
+        && data.items.size() <= 30
+        && (data.items.size() == 0 || data.items[0] is map)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidOrderCreate(data, orderId) {
+      return data.keys().hasAll([
+          'orderCode',
+          'customerName',
+          'phone',
+          'address',
+          'note',
+          'paymentMethod',
+          'status',
+          'items',
+          'shirtCount',
+          'subtotal',
+          'shippingFee',
+          'total',
+          'includesFreeCowboyHat',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'orderCode',
+          'customerName',
+          'phone',
+          'address',
+          'note',
+          'paymentMethod',
+          'status',
+          'adminNote',
+          'customerUid',
+          'items',
+          'shirtCount',
+          'subtotal',
+          'shippingFee',
+          'total',
+          'includesFreeCowboyHat',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.orderCode is string
+        && data.orderCode == orderId
+        && data.orderCode.size() >= 4
+        && data.orderCode.size() <= 32
+        && data.customerName is string
+        && data.customerName.size() >= 2
+        && data.customerName.size() <= 120
+        && data.phone is string
+        && data.phone.size() >= 10
+        && data.phone.size() <= 11
+        && data.phone.matches('^0[0-9]{9,10}$')
+        && data.address is string
+        && data.address.size() >= 8
+        && data.address.size() <= 300
+        && data.note is string
+        && data.note.size() <= 300
+        && (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 300))
+        && (!('customerUid' in data) || (isSignedIn() && data.customerUid is string && isValidId(data.customerUid) && data.customerUid == request.auth.uid))
+        && data.paymentMethod in ['cod', 'bank']
+        && data.status == 'pending'
+        && data.items is list
+        && data.items.size() >= 1
+        && data.items.size() <= 30
+        && data.items[0] is map
+        && data.shirtCount is int
+        && data.shirtCount >= 0
+        && data.shirtCount <= 100
+        && data.subtotal is number
+        && data.subtotal >= 0
+        && data.shippingFee is number
+        && data.shippingFee >= 0
+        && data.total is number
+        && data.total == data.subtotal + data.shippingFee
+        && data.includesFreeCowboyHat is bool
+        && data.includesFreeCowboyHat == (data.shirtCount >= 2)
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidOrderUpdateShape(data, oldData) {
+      return data.keys().hasAll([
+          'orderCode',
+          'customerName',
+          'phone',
+          'address',
+          'note',
+          'paymentMethod',
+          'status',
+          'items',
+          'shirtCount',
+          'subtotal',
+          'shippingFee',
+          'total',
+          'includesFreeCowboyHat',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'orderCode',
+          'customerName',
+          'phone',
+          'address',
+          'note',
+          'paymentMethod',
+          'status',
+          'adminNote',
+          'customerUid',
+          'items',
+          'shirtCount',
+          'subtotal',
+          'shippingFee',
+          'total',
+          'includesFreeCowboyHat',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidOrderStatus(data.status)
+        && (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 300))
+        && ((!('customerUid' in oldData) && !('customerUid' in data)) || ('customerUid' in oldData && 'customerUid' in data && data.customerUid == oldData.customerUid))
+        && data.orderCode == oldData.orderCode
+        && data.createdAt == oldData.createdAt
+        && data.updatedAt == request.time;
+    }
+
+    function isCustomerPendingCancel(data, oldData) {
+      return isSignedIn()
+        && 'customerUid' in oldData
+        && oldData.customerUid == request.auth.uid
+        && oldData.status == 'pending'
+        && data.status == 'cancelled'
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+    }
+
+    function isValidReviewCreate(data, reviewId) {
+      return data.keys().hasAll([
+          'reviewId',
+          'productId',
+          'authorUid',
+          'authorName',
+          'rating',
+          'comment',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'reviewId',
+          'productId',
+          'authorUid',
+          'authorName',
+          'rating',
+          'comment',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.reviewId is string
+        && data.reviewId == reviewId
+        && data.reviewId.size() >= 4
+        && data.reviewId.size() <= 128
+        && data.reviewId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.productId is string
+        && data.productId.size() >= 2
+        && data.productId.size() <= 80
+        && data.productId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.authorUid is string
+        && data.authorUid == request.auth.uid
+        && isValidId(data.authorUid)
+        && data.authorName is string
+        && data.authorName.size() >= 2
+        && data.authorName.size() <= 80
+        && data.rating is int
+        && data.rating >= 1
+        && data.rating <= 5
+        && data.comment is string
+        && data.comment.size() >= 2
+        && data.comment.size() <= 400
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidReviewUpdate(data, oldData, reviewId) {
+      return data.keys().hasAll([
+          'reviewId',
+          'productId',
+          'authorUid',
+          'authorName',
+          'rating',
+          'comment',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'reviewId',
+          'productId',
+          'authorUid',
+          'authorName',
+          'rating',
+          'comment',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.reviewId is string
+        && data.reviewId == reviewId
+        && data.reviewId == oldData.reviewId
+        && data.productId == oldData.productId
+        && data.authorUid == oldData.authorUid
+        && data.authorName is string
+        && data.authorName.size() >= 2
+        && data.authorName.size() <= 80
+        && data.rating is int
+        && data.rating >= 1
+        && data.rating <= 5
+        && data.comment is string
+        && data.comment.size() >= 2
+        && data.comment.size() <= 400
+        && data.createdAt == oldData.createdAt
+        && data.updatedAt == request.time;
+    }
+
+    function isForumBanned(uid) {
+      return exists(/databases/$(database)/documents/forum_bans/$(uid));
+    }
+
+    function isValidForumMessageCreate(data, messageId) {
+      return data.keys().hasAll([
+          'messageId',
+          'authorUid',
+          'authorName',
+          'isOwner',
+          'content',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'messageId',
+          'authorUid',
+          'authorName',
+          'isOwner',
+          'content',
+          'createdAt'
+        ])
+        && data.messageId is string
+        && data.messageId == messageId
+        && data.messageId.size() >= 4
+        && data.messageId.size() <= 128
+        && data.messageId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.authorUid is string
+        && data.authorUid == request.auth.uid
+        && isValidId(data.authorUid)
+        && data.authorName is string
+        && data.authorName.size() >= 2
+        && data.authorName.size() <= 80
+        && data.isOwner is bool
+        && (!data.isOwner || isAdmin())
+        && data.content is string
+        && data.content.size() >= 1
+        && data.content.size() <= 500
+        && data.createdAt == request.time;
+    }
+
+    function isValidForumBanWrite(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'userName',
+          'reason',
+          'bannedByUid',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'userName',
+          'reason',
+          'bannedByUid',
+          'createdAt'
+        ])
+        && data.uid is string
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.uid != request.auth.uid
+        && data.userName is string
+        && data.userName.size() >= 2
+        && data.userName.size() <= 80
+        && data.reason is string
+        && data.reason.size() <= 200
+        && data.bannedByUid is string
+        && data.bannedByUid == request.auth.uid
+        && isValidId(data.bannedByUid)
+        && data.createdAt == request.time;
+    }
+
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && (isAdmin() || (isSignedIn() && 'customerUid' in existing() && existing().customerUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.customerUid == request.auth.uid);
+      allow create: if isValidId(orderId) && isValidOrderCreate(incoming(), orderId);
+      allow update: if isValidId(orderId)
+        && isValidOrderUpdateShape(incoming(), existing())
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt']))
+          || isCustomerPendingCancel(incoming(), existing())
+        );
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    match /customers/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isOwner(userId) && isValidCustomerCreate(incoming(), userId);
+      allow update: if isValidId(userId) && isOwner(userId) && isValidCustomerUpdate(incoming(), existing(), userId);
+      allow delete: if false;
+    }
+
+    match /carts/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId) && isOwner(userId) && isValidCartWrite(incoming(), userId);
+      allow update: if isValidId(userId) && isOwner(userId) && isValidCartWrite(incoming(), userId);
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isSignedIn() && request.auth.uid == adminId;
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && existing().rating is int;
+      allow list: if resource.data.rating >= 1 && resource.data.rating <= 5;
+      allow create: if isValidId(reviewId) && isSignedIn() && isValidReviewCreate(incoming(), reviewId);
+      allow update: if isValidId(reviewId)
+        && isSignedIn()
+        && existing().authorUid == request.auth.uid
+        && isValidReviewUpdate(incoming(), existing(), reviewId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['authorName', 'rating', 'comment', 'updatedAt']);
+      allow delete: if isValidId(reviewId) && (isAdmin() || (isSignedIn() && existing().authorUid == request.auth.uid));
+    }
+
+    match /forum_messages/{messageId} {
+      allow get: if isValidId(messageId) && existing().createdAt is timestamp;
+      allow list: if resource.data.createdAt > timestamp.date(1970, 1, 1);
+      allow create: if isValidId(messageId)
+        && isSignedIn()
+        && isValidForumMessageCreate(incoming(), messageId)
+        && !isForumBanned(request.auth.uid);
+      allow update: if false;
+      allow delete: if isValidId(messageId) && (isAdmin() || (isSignedIn() && existing().authorUid == request.auth.uid));
+    }
+
+    match /forum_bans/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isAdmin() && isValidForumBanWrite(incoming(), userId);
+      allow update: if isValidId(userId) && isAdmin() && isValidForumBanWrite(incoming(), userId);
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, create, update, delete: if false;
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Shop Tiến Anh Quyết Chiến",
+  "description": "Cửa hàng thời trang nam & streetwear Tiến Anh Quyết Chiến — chọn màu, size, giỏ hàng đặt hàng trực tuyến, ưu đãi mua 2 áo tặng 1 mũ cao bồi và miễn phí vận chuyển.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
